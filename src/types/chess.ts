@@ -184,6 +184,7 @@ export interface ReviewSettings {
   workers: number;
   useLichessCloud: boolean;
   lichessToken: string;
+  geminiApiKey: string;
   showBestArrow: boolean;
   soundEnabled: boolean;
   boardTheme: BoardTheme;

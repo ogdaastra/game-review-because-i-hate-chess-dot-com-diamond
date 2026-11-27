@@ -2,14 +2,17 @@ import {
   BookMarked,
   ClipboardPaste,
   Globe,
+  History,
   Loader2,
   Play,
   Search,
+  Trash2,
   X,
 } from 'lucide-react';
 import React, { useState } from 'react';
 import { SAMPLE_GAMES } from '../data/sampleGames';
 import { fetchChessComUserGames } from '../engine/chesscomApi';
+import type { SavedGameSummary } from '../engine/historyStore';
 import { fetchLichessUserGames } from '../engine/lichessApi';
 import type { RemoteGameItem } from '../types/chess';
 
@@ -17,16 +20,20 @@ interface ImportModalProps {
   open: boolean;
   canClose: boolean;
   lichessToken: string;
+  history: SavedGameSummary[];
+  onClearHistory: () => void;
   onClose: () => void;
   onSubmitPgn: (pgn: string) => void;
 }
 
-type ImportTab = 'pgn' | 'chesscom' | 'lichess' | 'samples';
+type ImportTab = 'pgn' | 'chesscom' | 'lichess' | 'samples' | 'recent';
 
 export const ImportModal: React.FC<ImportModalProps> = ({
   open,
   canClose,
   lichessToken,
+  history,
+  onClearHistory,
   onClose,
   onSubmitPgn,
 }) => {
@@ -123,7 +130,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
             onClick={() => setTab('pgn')}
           >
             <ClipboardPaste size={15} />
-            Paste PGN / FEN
+            Paste PGN
           </button>
           <button
             type="button"
@@ -155,7 +162,15 @@ export const ImportModal: React.FC<ImportModalProps> = ({
             onClick={() => setTab('samples')}
           >
             <BookMarked size={15} />
-            Classic Games
+            Classics
+          </button>
+          <button
+            type="button"
+            className={`modal-tab ${tab === 'recent' ? 'is-active' : ''}`}
+            onClick={() => setTab('recent')}
+          >
+            <History size={15} />
+            Recent ({history.length})
           </button>
         </div>
 
@@ -321,6 +336,55 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                   <span className="sample-subtitle">{sample.subtitle}</span>
                 </button>
               ))}
+            </div>
+          )}
+
+          {tab === 'recent' && (
+            <div className="remote-import-box">
+              {history.length === 0 ? (
+                <p className="remote-hint">
+                  No saved reviews yet. Every game you analyze is saved here automatically.
+                </p>
+              ) : (
+                <>
+                  <div className="history-header-row">
+                    <span className="remote-hint">
+                      Stored locally in your browser (syncs to Firebase Firestore if configured).
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-xs btn-ghost"
+                      onClick={onClearHistory}
+                    >
+                      <Trash2 size={12} />
+                      Clear
+                    </button>
+                  </div>
+                  <div className="remote-games-list">
+                    {history.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className="remote-game-row"
+                        onClick={() => onSubmitPgn(item.pgn)}
+                      >
+                        <div className="remote-game-players">
+                          <span>
+                            <strong>{item.white}</strong> ({item.whiteAccuracy.toFixed(1)}%) vs{' '}
+                            <strong>{item.black}</strong> ({item.blackAccuracy.toFixed(1)}%)
+                          </span>
+                          <span className="remote-game-meta mono">
+                            {item.opening}
+                            {item.brilliants > 0 ? ` · ${item.brilliants} !!` : ''}
+                            {item.blunders > 0 ? ` · ${item.blunders} ??` : ''}
+                          </span>
+                        </div>
+                        <span className="remote-result-pill mono">{item.result}</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
           )}
         </div>

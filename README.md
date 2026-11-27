@@ -58,3 +58,13 @@ npm run dev
 - `npm run build` — Type-checks and builds production bundle into `dist/`
 - `npm test` — Runs Vitest unit & Stockfish 19 integration tests
 - `npm run lint` — Runs `oxlint`
+
+## Hosting & Optional Integrations
+
+OpenReview is pre-configured for **zero-cost hosting** across:
+- **Vercel** ([`vercel.json`](./vercel.json)) — auto-deploys from GitHub; set `GEMINI_API_KEY` in Environment Variables to enable server-side AI Coach (`/api/coach`).
+- **GitHub Pages** ([`.github/workflows/deploy-pages.yml`](./.github/workflows/deploy-pages.yml)) — auto-builds and deploys on push to `main`.
+- **Cloudflare Pages** ([`public/_headers`](./public/_headers)) — unlimited static bandwidth with proper WASM headers.
+- **Netlify** ([`netlify.toml`](./netlify.toml)) & **Firebase Hosting** ([`firebase.json`](./firebase.json)).
+
+See [`.env.example`](./.env.example) for optional **Gemini AI Coach** (`GEMINI_API_KEY`) and **Firebase Firestore** cloud history sync (`VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_API_KEY`).

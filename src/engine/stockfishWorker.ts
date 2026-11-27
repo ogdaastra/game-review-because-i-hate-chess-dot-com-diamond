@@ -1,6 +1,10 @@
 import type { EngineLine, PositionEval, Score } from '../types/chess';
 
-const STOCKFISH_WORKER_URL = '/stockfish/stockfish-19-lite-single.js';
+const BASE_URL =
+  typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL
+    ? import.meta.env.BASE_URL
+    : '/';
+const STOCKFISH_WORKER_URL = `${BASE_URL}stockfish/stockfish-19-lite-single.js`;
 
 /**
  * Parses a Stockfish UCI `info` line into a structured EngineLine,

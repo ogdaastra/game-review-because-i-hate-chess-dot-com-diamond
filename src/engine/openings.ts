@@ -40,7 +40,11 @@ function buildBook(raw: [string, string, string][]): OpeningBook {
  */
 export async function loadOpeningBook(): Promise<OpeningBook> {
   if (!cachedBookPromise) {
-    cachedBookPromise = fetch('/data/openings.json')
+    const base =
+      typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL
+        ? import.meta.env.BASE_URL
+        : '/';
+    cachedBookPromise = fetch(`${base}data/openings.json`)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json() as Promise<[string, string, string][]>;

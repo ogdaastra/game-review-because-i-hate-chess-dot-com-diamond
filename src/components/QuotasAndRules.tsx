@@ -150,14 +150,21 @@ export const QuotasAndRules: React.FC<QuotasAndRulesProps> = ({
             </div>
             <span className="quota-pill is-warn">Strict 429 · Auto-fallback</span>
           </div>
+          <div className="quota-service-row">
+            <div className="quota-service-name">
+              <KeyRound size={14} className="accent-teal" />
+              <span>Gemini AI Coach (4-Hydrogen)</span>
+            </div>
+            <span className="quota-pill is-unlimited">Free Tier · Optional Key</span>
+          </div>
         </div>
       </section>
 
-      {/* Engine Configuration & Optional Lichess PAT */}
+      {/* Engine Configuration & Optional Tokens */}
       <section className="settings-section">
         <div className="section-heading">
           <KeyRound size={15} />
-          <h3>Engine & Optional Lichess Token</h3>
+          <h3>Engine &amp; Optional API Keys</h3>
         </div>
 
         <div className="control-grid">
@@ -241,6 +248,20 @@ export const QuotasAndRules: React.FC<QuotasAndRulesProps> = ({
             placeholder="lip_xxxxxxxxxxxxxxxx (optional)"
             value={settings.lichessToken}
             onChange={(e) => onUpdateSettings({ lichessToken: e.target.value })}
+          />
+        </label>
+
+        <label className="control-field">
+          <span className="control-label">
+            Optional Gemini API Key{' '}
+            <span className="muted">(free at aistudio.google.com/apikey · local only)</span>
+          </span>
+          <input
+            type="password"
+            className="text-input mono"
+            placeholder="AIza... (optional if GEMINI_API_KEY is set on Vercel)"
+            value={settings.geminiApiKey}
+            onChange={(e) => onUpdateSettings({ geminiApiKey: e.target.value })}
           />
         </label>
 

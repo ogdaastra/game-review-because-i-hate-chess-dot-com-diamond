@@ -38,6 +38,13 @@ import {
   scoreToExpectedPoints,
 } from './engine/accuracy';
 import { getDrillMistakes } from './engine/drill';
+import { explainMoveWithGemini } from './engine/geminiCoach';
+import {
+  clearSavedHistory,
+  loadSavedHistory,
+  saveReviewToHistory,
+  type SavedGameSummary,
+} from './engine/historyStore';
 import { computeMaterialState, parseGameInput } from './engine/pgnParser';
 import { reclassifyGameReview, runGameReview } from './engine/reviewPipeline';
 import {
@@ -51,6 +58,7 @@ import type {
   GameReview,
   MoveClassification,
   ParsedGame,
+  ReviewedMove,
   ReviewProgress,
   ReviewSettings,
   Score,
@@ -72,6 +80,7 @@ function loadInitialSettings(): ReviewSettings {
     workers: defaultWorkers,
     useLichessCloud: false,
     lichessToken: '',
+    geminiApiKey: '',
     showBestArrow: true,
     soundEnabled: true,
     boardTheme: 'tournament',
@@ -99,8 +108,13 @@ export function App() {
   const [settings, setSettings] = useState<ReviewSettings>(loadInitialSettings);
   const [parsedGame, setParsedGame] = useState<ParsedGame | null>(null);
   const [review, setReview] = useState<GameReview | null>(null);
+  const [history, setHistory] = useState<SavedGameSummary[]>(loadSavedHistory);
   const [progress, setProgress] = useState<ReviewProgress | null>(null);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
+
+  const [aiCache, setAiCache] = useState<Record<string, string>>({});
+  const [aiLoadingKey, setAiLoadingKey] = useState<string | null>(null);
+  const [aiError, setAiError] = useState<{ key: string; message: string } | null>(null);
 
   const [currentPly, setCurrentPly] = useState<number>(0);
   const [flipped, setFlipped] = useState<boolean>(false);
@@ -175,6 +189,7 @@ export function App() {
       abortRef.current = controller;
 
       setAnalysisError(null);
+      setAiError(null);
       setImportOpen(false);
       setParsedGame(parsed);
       setReview(null);
@@ -210,6 +225,9 @@ export function App() {
         if (!controller.signal.aborted && abortRef.current === controller) {
           setReview(result);
           setProgress(null);
+          if (result.moves.length > 0) {
+            setHistory(saveReviewToHistory(result));
+          }
           // For pure FEN positions, enable live deepening immediately
           if (parsed.moves.length === 0) {
             setLiveEnabled(true);
@@ -1106,8 +1124,43 @@ export function App() {
 
           {/* Panel Content Scroll Area */}
           <div className="panel-body">
-            {activeTab === 'review' && (
-              <>
+            {(() => {
+              const activeAiKey =
+                review && activeReviewedMove
+                  ? `${review.id}:${activeReviewedMove.ply}`
+                  : null;
+              const activeAiText = activeAiKey ? aiCache[activeAiKey] ?? null : null;
+              const activeAiLoading =
+                activeAiKey !== null && aiLoadingKey === activeAiKey;
+              const activeAiErr =
+                activeAiKey && aiError?.key === activeAiKey ? aiError.message : null;
+
+              const handleAskAiCoach = async (move: ReviewedMove) => {
+                if (!review) return;
+                const key = `${review.id}:${move.ply}`;
+                setAiLoadingKey(key);
+                setAiError(null);
+                try {
+                  const text = await explainMoveWithGemini(
+                    move,
+                    review.opening?.name,
+                    settings.geminiApiKey
+                  );
+                  setAiCache((prev) => ({ ...prev, [key]: text }));
+                } catch (err) {
+                  setAiError({
+                    key,
+                    message:
+                      err instanceof Error
+                        ? err.message
+                        : 'Could not reach Gemini AI Coach.',
+                  });
+                } finally {
+                  setAiLoadingKey((prev) => (prev === key ? null : prev));
+                }
+              };
+
+              const coachElement = (
                 <CoachCard
                   move={activeReviewedMove}
                   openingName={review?.opening?.name}
@@ -1120,71 +1173,73 @@ export function App() {
                     setSandboxLastMove(null);
                   }}
                   onStartRetry={handleStartRetryFromMove}
+                  aiExplanation={activeAiText}
+                  aiLoading={activeAiLoading}
+                  aiError={activeAiErr}
+                  onAskAiCoach={handleAskAiCoach}
                 />
+              );
 
-                {review ? (
-                  <ReviewSummary
-                    review={review}
-                    currentPly={currentPly}
-                    onSelectPly={(ply) => goToPly(ply, true)}
-                    onJumpToClassification={handleJumpToClassification}
-                  />
-                ) : !progress ? (
-                  <div className="empty-review-card">
-                    <ShieldCheck size={32} className="accent-teal" />
-                    <h3>Ready for Unlimited Review</h3>
-                    <p className="muted">
-                      Paste a PGN, import your recent Chess.com or Lichess games, or pick a classic game to run Stockfish 19 locally.
-                    </p>
-                    <button
-                      type="button"
-                      className="btn btn-accent"
-                      onClick={() => setImportOpen(true)}
-                    >
-                      <FilePlus2 size={15} />
-                      Import a Game
-                    </button>
-                  </div>
-                ) : null}
-              </>
-            )}
+              return (
+                <>
+                  {activeTab === 'review' && (
+                    <>
+                      {coachElement}
 
-            {activeTab === 'moves' && (
-              <>
-                <CoachCard
-                  move={activeReviewedMove}
-                  openingName={review?.opening?.name}
-                  openingEco={review?.opening?.eco}
-                  isSandbox={Boolean(sandboxFen)}
-                  showingBestLine={showingBestLine}
-                  onToggleShowBestLine={() => setShowingBestLine((v) => !v)}
-                  onExitSandbox={() => {
-                    setSandboxFen(null);
-                    setSandboxLastMove(null);
-                  }}
-                  onStartRetry={handleStartRetryFromMove}
-                />
+                      {review ? (
+                        <ReviewSummary
+                          review={review}
+                          currentPly={currentPly}
+                          onSelectPly={(ply) => goToPly(ply, true)}
+                          onJumpToClassification={handleJumpToClassification}
+                        />
+                      ) : !progress ? (
+                        <div className="empty-review-card">
+                          <ShieldCheck size={32} className="accent-teal" />
+                          <h3>Ready for Unlimited Review</h3>
+                          <p className="muted">
+                            Paste a PGN, import your recent Chess.com or Lichess games, or pick a classic game to run Stockfish 19 locally.
+                          </p>
+                          <button
+                            type="button"
+                            className="btn btn-accent"
+                            onClick={() => setImportOpen(true)}
+                          >
+                            <FilePlus2 size={15} />
+                            Import a Game
+                          </button>
+                        </div>
+                      ) : null}
+                    </>
+                  )}
 
-                <EngineLinesPanel
-                  fen={boardView.fen}
-                  lines={displayedEngineLines}
-                  depth={displayedEngineDepth}
-                  isLiveSearching={liveSearching}
-                  liveEnabled={liveEnabled || Boolean(sandboxFen)}
-                  onToggleLive={() => setLiveEnabled((v) => !v)}
-                  onPreviewMove={handlePreviewEngineMove}
-                />
+                  {activeTab === 'moves' && (
+                    <>
+                      {coachElement}
 
-                {review && (
-                  <MoveList
-                    review={review}
-                    currentPly={currentPly}
-                    currentFen={boardView.fen}
-                    onSelectPly={(ply) => goToPly(ply, true)}
-                  />
-                )}
-              </>
-            )}
+                      <EngineLinesPanel
+                        fen={boardView.fen}
+                        lines={displayedEngineLines}
+                        depth={displayedEngineDepth}
+                        isLiveSearching={liveSearching}
+                        liveEnabled={liveEnabled || Boolean(sandboxFen)}
+                        onToggleLive={() => setLiveEnabled((v) => !v)}
+                        onPreviewMove={handlePreviewEngineMove}
+                      />
+
+                      {review && (
+                        <MoveList
+                          review={review}
+                          currentPly={currentPly}
+                          currentFen={boardView.fen}
+                          onSelectPly={(ply) => goToPly(ply, true)}
+                        />
+                      )}
+                    </>
+                  )}
+                </>
+              );
+            })()}
 
             {activeTab === 'retry' &&
               (review ? (
@@ -1242,6 +1297,11 @@ export function App() {
         open={importOpen}
         canClose={Boolean(parsedGame)}
         lichessToken={settings.lichessToken}
+        history={history}
+        onClearHistory={() => {
+          clearSavedHistory();
+          setHistory([]);
+        }}
         onClose={() => setImportOpen(false)}
         onSubmitPgn={(pgn) => startReviewForPgn(pgn)}
       />

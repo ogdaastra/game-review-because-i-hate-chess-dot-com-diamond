@@ -65,6 +65,7 @@ OpenReview is pre-configured for **zero-cost hosting** across:
 - **Vercel** ([`vercel.json`](./vercel.json)) — auto-deploys from GitHub; set `GEMINI_API_KEY` in Environment Variables to enable server-side AI Coach (`/api/coach`).
 - **GitHub Pages** ([`.github/workflows/deploy-pages.yml`](./.github/workflows/deploy-pages.yml)) — auto-builds and deploys on push to `main`.
 - **Cloudflare Pages** ([`public/_headers`](./public/_headers)) — unlimited static bandwidth with proper WASM headers.
+- **Azure Static Web Apps** ([`public/staticwebapp.config.json`](./public/staticwebapp.config.json)) — set App location `/`, Output location `dist`, and leave Api location blank.
 - **Netlify** ([`netlify.toml`](./netlify.toml)) & **Firebase Hosting** ([`firebase.json`](./firebase.json)).
 
 See [`.env.example`](./.env.example) for optional **Gemini AI Coach** (`GEMINI_API_KEY`) and **Firebase Firestore** cloud history sync (`VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_API_KEY`).
